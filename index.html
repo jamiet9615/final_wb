@@ -129,9 +129,9 @@ const MENU0={
   "巧克力餅乾":{price:60,stock:40,cat:"snack",promo:"none",mPromo:"none"}
 };
 const PLABEL={none:"無",bogo:"買一送一",pair90:"兩件9折",pair80:"兩件8折",pair70:"兩件7折",pair60:"兩件6折"};
-const ST={pending_approval:"待主管審核",approved:"已核准（已完成）",rejected:"已退回"};
+const ST={pending_approval:"待主管審核",approved:"已核准（已完成）",rejected:"已退回",canceled:"已取消"};
 const ALIAS={"珍奶":"珍珠奶茶","奶綠":"綠茶"};
-const TOOLS=["get_menu","quote_order","plan_party","submit_order","check_order","clarify"];
+const TOOLS=["get_menu","quote_order","plan_party","submit_order","check_order","cancel_order","clarify"];
 const DEFAULT_URL="https://api.groq.com/openai/v1/chat/completions";
 
 const store={
@@ -259,7 +259,33 @@ function decide(id,act,reason=""){
   }else return"此訂單狀態不能執行這個動作";
   save();return"";
 }
+function cancelOrder(id,customer=""){
+  if(!ORD.length)return{ok:false,msg:"目前沒有任何訂單紀錄可取消。"};
+  id=String(id||"").trim().toUpperCase();
+  let o=null;
+  if(id){
+    o=ORD.find(x=>x.id===id);
+    if(!o)return{ok:false,msg:`查無訂單編號 ${id}。`};
+  }else if(customer){
+    o=[...ORD].reverse().find(x=>x.customer===customer&&x.status==="pending_approval")
+      ||[...ORD].reverse().find(x=>x.customer===customer);
+    if(!o)return{ok:false,msg:`找不到 ${customer} 的訂單。`};
+  }else{
+    o=[...ORD].reverse().find(x=>x.status==="pending_approval")||ORD[ORD.length-1];
+  }
 
+  if(o.status==="canceled")return{ok:false,msg:`訂單 ${o.id} 已經是取消狀態了。`};
+  if(o.status==="rejected")return{ok:false,msg:`訂單 ${o.id} 已被退回，無需再取消。`};
+  if(o.status==="approved")return{ok:false,msg:`訂單 ${o.id} 已經主管核准完成，若需調整請請主管協助取消審核。`};
+
+  o.quote.lines.forEach(l=>{if(DB[l.name])DB[l.name].stock+=l.qty});
+  o.status="canceled";
+  o.reason="顧客於對話中取消";
+  save();
+  if(typeof renderReview==="function")renderReview();
+  if(typeof renderStock==="function")renderStock();
+  return{ok:true,msg:`已取消訂單 ${o.id}（${o.customer}），並已將商品數量回補至庫存。`};
+}
 const receipt=o=>{
   const q=o.quote;
   return`===== 訂單明細 ${o.id} =====\n顧客：${o.customer}\n`+
@@ -302,6 +328,12 @@ function fallback(m){
   if(/菜單|有什麼|價格表|賣什麼/.test(m))return{tool:"get_menu",args:{}};
   const ppl=m.match(/(\d+)\s*人/),bud=m.match(/預算\s*(\d+)/)||m.match(/(\d+)\s*元/);
   if(ppl&&bud&&/茶會|活動|規劃|聚會/.test(m))return{tool:"plan_party",args:{people:+ppl[1],budget:+bud[1],member}};
+  if(/取消.*訂單|訂單.*取消|不要了|取消下單/.test(m)){
+    const id=m.match(/A\d{3}/i);
+    const c=m.match(/(?:我叫|我是|姓名[:：]?)\s*([^\s，,。]{1,10})/);
+    return{tool:"cancel_order",args:{order_id:id?id[0]:"",customer:c?c[1]:""}};
+  }
+  if(/訂單|狀態|完成了嗎|審核了嗎|退回|原因/.test(m)&&!items.length){const id=m.match(/A\d{3}/i);return{tool:"check_order",args:{order_id:id?id[0]:""}}}
   if(/訂單|狀態|完成了嗎|審核了嗎|退回|原因/.test(m)&&!items.length){const id=m.match(/A\d{3}/i);return{tool:"check_order",args:{order_id:id?id[0]:""}}}
   if(S.ask&&c)return{tool:"submit_order",args:{items:S.ask,customer:c[1],member}};
   if(/下單|我要|我想買|訂/.test(m)||(c&&S.last.length)){
@@ -315,7 +347,7 @@ function fallback(m){
 }
 
 const cfg=()=>store.get("cfg",{url:DEFAULT_URL,key:""});
-const SYS=`你是店長助理的路由器，只輸出一個 JSON。工具：get_menu{}；quote_order{items:[{name,qty}],member}；plan_party{people,budget,member}；submit_order{items(可空=沿用上次試算),customer,member}；check_order{order_id(可空)}；clarify{question}。規則：1.未提及會員時一律預設 member:false，不要反覆追問是否為會員。2.若使用者詢問會員優惠、折扣或如何辦會員，用 clarify 直接回答規則（留聯絡方式收新品通知、五星好評秀照片送蜂蜜蛋糕、會員有指定品項折扣且買5次飲料下次總體折10元）。3.缺品項數量或下單缺姓名才用 clarify 追問。4.不要自己算錢；合併先前對話。輸出格式：{"tool":"名稱","args":{...}}`;
+const SYS=`你是店長助理的路由器，只輸出一個 JSON。工具：get_menu{}；quote_order{items:[{name,qty}],member}；plan_party{people,budget,member}；submit_order{items(可空=沿用上次試算),customer,member}；check_order{order_id(可空)}；cancel_order{order_id(可空),customer(可空)}；clarify{question}。規則：...
 
 const apiUrl=u=>{
   u=(u||"").trim().replace(/\/+$/,"")||DEFAULT_URL;
@@ -382,6 +414,10 @@ function run(req){
     return`訂單 ${o.id}（${o.customer}）\n狀態：${ST[o.status]}`+
       (o.reason?`\n拒絕原因：${o.reason}`:"")+
       `\n品項：${o.quote.lines.map(l=>l.name+"×"+l.qty).join("、")}\n應付 $${o.quote.total}`
+  }
+  if(t==="cancel_order"){
+    const r=cancelOrder(a.order_id,a.customer);
+    return r.msg;
   }
 }
 
