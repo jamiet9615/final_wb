@@ -2,23 +2,31 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>智慧店長 Agent｜小紅店長</title>
 <style>
-:root{--bg:#FFF9EE;--card:#E3FCF9;--ink:#2F5D4E;--line:#2D9970;--mint:#5BCDAB;--pink:#FFA0A6;--yellow:#FFF4CC}
+:root{--bg:#FFF9EE;--card:#FFC78E;--ink:#4A2500;--line:#D26900;--mint:#FFB36B;--pink:#FFA0A6;--yellow:#FFF4CC}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Noto Sans TC","PingFang TC",sans-serif}
 header{padding:14px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-h1{font-size:20px;margin:0}main{max-width:760px;margin:0 auto;padding:0 12px 40px}
-nav{display:flex;gap:8px;margin:8px 0 12px}
+h1{font-size:20px;margin:0}main{max-width:820px;margin:0 auto;padding:0 12px 48px}
+nav{display:flex;gap:8px;margin:8px 0 12px;flex-wrap:wrap}
 button{font:inherit;color:var(--ink);background:#fff;border:3px solid var(--line);border-radius:14px;padding:6px 14px;cursor:pointer}
-button.on,button.pri{background:var(--mint)}button.no{background:var(--pink)}button.sm{padding:2px 10px;font-size:14px}
+button.on,button.pri{background:var(--mint);font-weight:600}button.no{background:var(--pink)}button.sm{padding:2px 10px;font-size:14px}
 .box{background:var(--card);border:3px solid var(--line);border-radius:20px;padding:12px;margin-bottom:12px}
+.subbox{background:#FFF9EE;border:2px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}
 #log{height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .m{max-width:88%;padding:8px 12px;border-radius:16px;border:2px solid var(--line);white-space:pre-wrap;word-break:break-word}
-.u{align-self:flex-end;background:var(--yellow)}.a{align-self:flex-start;background:#fff}.t{font-size:13px;opacity:.7}
-form{display:flex;gap:8px;margin-top:8px}input,select{font:inherit;color:var(--ink);border:3px solid var(--line);border-radius:14px;padding:6px 10px;background:#fff;min-width:0}
+.u{align-self:flex-end;background:var(--yellow)}.a{align-self:flex-start;background:#fff}.t{font-size:13px;opacity:.75}
+form{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+input,select,textarea{font:inherit;color:var(--ink);border:3px solid var(--line);border-radius:14px;padding:6px 10px;background:#fff;min-width:0}
 form input{flex:1}.ex{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-table{width:100%;border-collapse:collapse;font-size:15px}td,th{border-bottom:2px dashed var(--line);padding:4px;text-align:left}
+table{width:100%;border-collapse:collapse;font-size:15px;background:#fff;border-radius:14px;overflow:hidden}
+td,th{border-bottom:2px dashed var(--line);padding:6px 8px;text-align:left}
 .ord{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px;margin:8px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.kpi{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 10px}
+.kpi .v{font-size:20px;font-weight:700}
 pre{white-space:pre-wrap;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px;overflow-x:auto}
-canvas{max-width:100%;border:3px solid var(--line);border-radius:20px}[hidden]{display:none!important}
+canvas{max-width:100%;border:3px solid var(--line);border-radius:20px;background:#fff}
+.thumb{max-width:160px;max-height:120px;border:2px solid var(--line);border-radius:12px;margin-top:6px;display:block}
+[hidden]{display:none!important}
 </style></head><body>
 <header><h1>🍵 智慧店長 Agent・小紅店長</h1><button id="cfgb" class="sm">⚙️ AI 設定</button></header>
 <main>
@@ -28,124 +36,527 @@ canvas{max-width:100%;border:3px solid var(--line);border-radius:20px}[hidden]{d
 <p><input id="key" type="password" placeholder="Groq API 金鑰（只存在這個瀏覽器）" style="width:100%"></p>
 <button id="cfgsave" class="pri sm">儲存</button> <span id="cfgmsg"></span>
 <p class="t">請勿把金鑰寫進原始碼或上傳 GitHub。公開展示時建議留空，直接用內建解析。</p></div>
-<nav><button data-t="chat" class="on">🟢 顧客點餐</button><button data-t="review">🔵 主管審核</button><button data-t="stock">⚪ 庫存管理</button></nav>
-<section id="chat"><div class="box"><div id="log"></div>
-<form id="f"><input id="q" placeholder="例如：珍珠奶茶買3杯多少錢？" autocomplete="off"><button class="pri">送出</button></form>
-<div class="ex" id="ex"></div></div></section>
-<section id="review" hidden><div class="box"><b>待審核訂單</b><div id="pend"></div></div>
-<div class="box"><b>已處理訂單</b><div id="done"></div></div>
-<div class="box" id="out" hidden><pre id="rcpt"></pre><p id="cap"></p><canvas id="cv" width="384" height="384"></canvas></div></section>
-<section id="stock" hidden><div class="box"><table id="st"></table>
-<form id="rf"><select id="rn"></select><input id="rq" type="number" min="0" placeholder="新庫存"><button class="pri">更新</button></form>
-<p><button id="reset" class="no sm">⚠️ 重置全部資料</button> <span id="rmsg"></span></p></div></section>
+
+<nav>
+  <button data-t="chat" class="on">🟢 顧客點餐</button>
+  <button data-t="member">🟠 會員中心</button>
+  <button data-t="review">🔵 主管審核</button>
+  <button data-t="stock">⚪ 庫存管理</button>
+</nav>
+
+<section id="chat">
+  <div id="notice" class="subbox" hidden></div>
+  <div class="box">
+    <div id="log"></div>
+    <form id="f"><input id="q" placeholder="例如：珍珠奶茶買2杯多少錢？" autocomplete="off"><button class="pri">送出</button></form>
+    <div class="ex" id="ex"></div>
+  </div>
+</section>
+
+<section id="member" hidden>
+  <div class="box">
+    <b>📝 留下聯絡方式加入會員（新品／活動第一時間通知）</b>
+    <form id="mf">
+      <input id="mname" placeholder="姓名（必填）" required>
+      <input id="mcontact" placeholder="手機或 Email（必填）" required>
+      <button class="pri">加入會員</button>
+    </form>
+    <div id="mmsg" class="t"></div>
+  </div>
+  <div class="box">
+    <b>⭐ 五星好評秀照片（獲得一份蜂蜜蛋糕＋會員資格）</b>
+    <form id="rfv">
+      <input id="rname" placeholder="您的姓名" required>
+      <select id="rstar"><option value="5">★★★★★（5星好評）</option><option value="4">★★★★（4星）</option></select>
+      <input id="rphoto" type="file" accept="image/*">
+      <button class="pri">送出好評</button>
+    </form>
+    <img id="rpreview" class="thumb" hidden alt="好評照片預覽">
+    <div id="rmsg2" class="t"></div>
+  </div>
+  <div class="box">
+    <b>🎫 會員查詢與飲料集點進度（買5次飲料，下次總體折10元）</b>
+    <form id="mqf"><input id="mqname" placeholder="輸入姓名查詢會員狀態與兌換券"><button class="sm">查詢</button></form>
+    <div id="minfo" class="subbox">尚未查詢會員。</div>
+  </div>
+</section>
+
+<section id="review" hidden>
+  <div class="box">
+    <b>💰 主管收益看板</b>
+    <div class="kpis" id="kpi"></div>
+  </div>
+  <div class="box"><b>待審核訂單</b><div id="pend"></div></div>
+  <div class="box"><b>已處理訂單</b><div id="done"></div></div>
+  <div class="box" id="out" hidden><pre id="rcpt"></pre><p id="cap"></p><canvas id="cv" width="384" height="384"></canvas></div>
+</section>
+
+<section id="stock" hidden>
+  <div class="box">
+    <b>📢 發布新品／活動通知給已留聯絡方式會員</b>
+    <form id="nf"><input id="ntext" placeholder="例如：草莓季新品上市，歡迎來店品嚐！" style="flex:1"><button class="pri sm">發送通知</button></form>
+    <div id="nmsg" class="t"></div>
+  </div>
+  <div class="box">
+    <table id="st"></table>
+    <form id="rf"><select id="rn"></select><input id="rq" type="number" min="0" placeholder="新庫存"><button class="pri">更新</button></form>
+    <p><button id="reset" class="no sm">⚠️ 重置全部資料</button> <span id="rmsg"></span></p>
+  </div>
+</section>
 </main>
+
 <script>
-const MENU0={"手搖紅茶":{price:40,stock:50,cat:"drink",promo:"bogo"},"珍珠奶茶":{price:60,stock:40,cat:"drink",promo:"pair60"},"抹茶拿鐵":{price:75,stock:30,cat:"drink",promo:"none"},"蜂蜜蛋糕":{price:90,stock:20,cat:"snack",promo:"pair60"},"手工餅乾":{price:50,stock:60,cat:"snack",promo:"bogo"},"草莓大福":{price:65,stock:25,cat:"snack",promo:"none"},"司康":{price:55,stock:30,cat:"snack",promo:"none"}};
-const PROMO={bogo:"買一送一",pair60:"兩件六折",none:"無"},ST={pending_approval:"待主管審核",approved:"已核准（已完成）",rejected:"已退回"};
-const ALIAS={"紅茶":"手搖紅茶","奶茶":"珍珠奶茶","抹茶":"抹茶拿鐵","蛋糕":"蜂蜜蛋糕","餅乾":"手工餅乾","大福":"草莓大福"};
+const MENU0={
+  "紅茶":{price:40,stock:50,cat:"drink",promo:"none",mPromo:"bogo"},
+  "綠茶":{price:40,stock:50,cat:"drink",promo:"none",mPromo:"none"},
+  "珍珠奶茶":{price:60,stock:40,cat:"drink",promo:"pair80",mPromo:"pair70"},
+  "拿鐵":{price:60,stock:30,cat:"drink",promo:"pair70",mPromo:"pair60"},
+  "抹茶拿鐵":{price:80,stock:30,cat:"drink",promo:"none",mPromo:"pair90"},
+  "蜂蜜蛋糕":{price:80,stock:20,cat:"snack",promo:"pair80",mPromo:"pair70"},
+  "奶油蛋糕":{price:70,stock:30,cat:"snack",promo:"pair60",mPromo:"pair60"},
+  "草莓蛋糕":{price:90,stock:30,cat:"snack",promo:"none",mPromo:"pair80"},
+  "巧克力蛋糕":{price:90,stock:20,cat:"snack",promo:"none",mPromo:"none"},
+  "手工餅乾":{price:50,stock:60,cat:"snack",promo:"bogo",mPromo:"bogo"},
+  "巧克力餅乾":{price:60,stock:40,cat:"snack",promo:"none",mPromo:"none"}
+};
+const PLABEL={none:"無",bogo:"買一送一",pair90:"兩件9折",pair80:"兩件8折",pair70:"兩件7折",pair60:"兩件6折"};
+const ST={pending_approval:"待主管審核",approved:"已核准（已完成）",rejected:"已退回"};
+const ALIAS={"珍奶":"珍珠奶茶","奶綠":"綠茶"};
 const TOOLS=["get_menu","quote_order","plan_party","submit_order","check_order","clarify"];
-const store={get(k,d){try{const v=localStorage.getItem(k);if(v)return JSON.parse(v)}catch(e){}return JSON.parse(JSON.stringify(d))},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let DB=store.get("menu",MENU0),ORD=store.get("orders",[]);
-const save=()=>{store.set("menu",DB);store.set("orders",ORD)};
-const match=n=>{if(DB[n])return n;for(const k in DB)if(n&&(k.includes(n)||n.includes(k)))return k;return null};
+
+const store={
+  get(k,d){try{const v=localStorage.getItem(k);if(v)return JSON.parse(v)}catch(e){}return JSON.parse(JSON.stringify(d))},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+
+let DB=store.get("menu_v2",MENU0);
+let ORD=store.get("orders_v2",[]);
+let MEM=store.get("members_v2",{}); // { [name]: {name, contact, drinkOrders, vouchers, reviewed} }
+let NOTICES=store.get("notices_v2",[]);
+
+const save=()=>{
+  store.set("menu_v2",DB);
+  store.set("orders_v2",ORD);
+  store.set("members_v2",MEM);
+  store.set("notices_v2",NOTICES);
+};
+
+const match=n=>{
+  if(!n)return null;
+  n=String(n).trim();
+  if(ALIAS[n])return ALIAS[n];
+  if(DB[n])return n;
+  for(const k in DB)if(k.includes(n)||n.includes(k))return k;
+  return null;
+};
+
+function calcPromo(qty,price,code){
+  if(code==="bogo")return{amt:Math.ceil(qty/2)*price,note:"買一送一（贈"+Math.floor(qty/2)+"）"};
+  if(code==="pair90")return{amt:Math.floor(qty/2)*2*price*0.9+(qty%2)*price,note:"兩件9折"};
+  if(code==="pair80")return{amt:Math.floor(qty/2)*2*price*0.8+(qty%2)*price,note:"兩件8折"};
+  if(code==="pair70")return{amt:Math.floor(qty/2)*2*price*0.7+(qty%2)*price,note:"兩件7折"};
+  if(code==="pair60")return{amt:Math.floor(qty/2)*2*price*0.6+(qty%2)*price,note:"兩件6折"};
+  return{amt:qty*price,note:""};
+}
+
 // ---- 工具（金額全由程式計算）----
-function quote(items,member=false){const lines=[],errors=[];let sub=0,orig=0;
- for(const it of items||[]){const n=match(String(it.name||"")),q=it.qty;
-  if(!n){errors.push("查無商品："+it.name);continue}
-  if(!Number.isInteger(q)||q<=0){errors.push(n+" 數量不合法");continue}
-  if(q>DB[n].stock){errors.push(`${n} 庫存不足（剩 ${DB[n].stock}，要 ${q}）`);continue}
-  const p=DB[n].price,pr=DB[n].promo;let amt,note="";
-  if(pr==="bogo"){amt=Math.ceil(q/2)*p;note="買一送一，贈 "+Math.floor(q/2)+" 份"}
-  else if(pr==="pair60"){amt=Math.floor(q/2)*2*p*0.6+(q%2)*p;note="兩件六折"}else amt=q*p;
-  amt=Math.round(amt);lines.push({name:n,qty:q,unit:p,amount:amt,note});sub+=amt;orig+=q*p}
- const cut=Math.floor(sub/1000)*100;let total=sub-cut;if(member)total=Math.round(total*0.95);
- return{ok:!errors.length&&lines.length>0,lines,errors,original:orig,after:sub,cut,member,total}}
+function quote(items,member=false,customer=""){
+  const lines=[],errors=[];
+  let sub=0,orig=0,hasDrink=false;
+  for(const it of items||[]){
+    const n=match(it.name),q=it.qty;
+    if(!n){errors.push("查無商品："+it.name);continue}
+    if(!Number.isInteger(q)||q<=0){errors.push(n+" 數量不合法");continue}
+    if(q>DB[n].stock){errors.push(`${n} 庫存不足（剩 ${DB[n].stock}，要 ${q}）`);continue}
+    if(DB[n].cat==="drink")hasDrink=true;
+    const p=DB[n].price;
+    const code=member?DB[n].mPromo:DB[n].promo;
+    const pr=calcPromo(q,p,code);
+    const amt=Math.round(pr.amt);
+    lines.push({name:n,qty:q,unit:p,amount:amt,note:pr.note});
+    sub+=amt;orig+=q*p;
+  }
+  const mObj=customer&&MEM[customer]?MEM[customer]:null;
+  const drinkDiscount=(member&&mObj&&(mObj.drinkOrders||0)>=5&&hasDrink)?10:0;
+  const total=Math.max(0,sub-drinkDiscount);
+  return{ok:!errors.length&&lines.length>0,lines,errors,original:orig,after:sub,drinkDiscount,member,total,hasDrink};
+}
+
 function plan(people,budget,member=false){
- if(!Number.isInteger(people)||people<=0||!(budget>0))return{ok:false,errors:["人數或預算不合法"],steps:[]};
- const steps=[`① 預算分配：總預算 ${budget} 元，${people} 人，平均每人 ${Math.round(budget/people)} 元`];
- const ok=c=>Object.keys(DB).filter(n=>DB[n].cat===c&&DB[n].stock>=people);const dr=ok("drink"),sn=ok("snack");
- steps.push(`② 菜單檢索：庫存足夠的飲料 ${dr.join("、")||"無"}，點心 ${sn.join("、")||"無"}`);let best=null;
- for(const d of dr)for(const s of sn){const q=quote([{name:d,qty:people},{name:s,qty:people}],member);if(q.ok&&q.total<=budget&&(!best||q.total>best.q.total))best={d,s,q}}
- if(!best){steps.push("③ 折扣試算：沒有任何組合在預算內且庫存足夠");return{ok:false,errors:["預算內找不到可行組合"],steps}}
- steps.push(`③ 折扣試算：${best.d}×${people} ＋ ${best.s}×${people}，折扣後 ${best.q.total} 元`);
- steps.push(`④ 企劃排版：剩餘預算 ${budget-best.q.total} 元可作為備品`);
- return{ok:true,steps,items:[{name:best.d,qty:people},{name:best.s,qty:people}],quote:best.q,errors:[]}}
+  if(!Number.isInteger(people)||people<=0||!(budget>0))return{ok:false,errors:["人數或預算不合法"],steps:[]};
+  const steps=[`① 預算分配：總預算 ${budget} 元，${people} 人，平均每人 ${Math.round(budget/people)} 元`];
+  const ok=c=>Object.keys(DB).filter(n=>DB[n].cat===c&&DB[n].stock>=people);
+  const dr=ok("drink"),sn=ok("snack");
+  steps.push(`② 菜單檢索：庫存足夠的飲料 ${dr.join("、")||"無"}，點心 ${sn.join("、")||"無"}`);
+  let best=null;
+  for(const d of dr)for(const s of sn){
+    const q=quote([{name:d,qty:people},{name:s,qty:people}],member);
+    if(q.ok&&q.total<=budget&&(!best||q.total>best.q.total))best={d,s,q};
+  }
+  if(!best){steps.push("③ 折扣試算：沒有任何組合在預算內且庫存足夠");return{ok:false,errors:["預算內找不到可行組合"],steps}}
+  steps.push(`③ 折扣試算：${best.d}×${people} ＋ ${best.s}×${people}，折扣後 ${best.q.total} 元`);
+  steps.push(`④ 企劃排版：剩餘預算 ${budget-best.q.total} 元可作為備品`);
+  return{ok:true,steps,items:[{name:best.d,qty:people},{name:best.s,qty:people}],quote:best.q,errors:[]}
+}
+
 function submit(items,customer,member=false){
- if(!customer)return{ok:false,errors:["缺少顧客姓名"]};const q=quote(items,member);if(!q.ok)return{ok:false,errors:q.errors};
- q.lines.forEach(l=>DB[l.name].stock-=l.qty);const id="A"+String(ORD.length+1).padStart(3,"0");
- ORD.push({id,customer,quote:q,status:"pending_approval"});save();return{ok:true,id,total:q.total}}
-function check(id){if(!ORD.length)return{ok:false,errors:["目前沒有任何訂單紀錄"]};id=String(id||"").trim().toUpperCase();
- const o=id?ORD.find(x=>x.id===id):ORD[ORD.length-1];if(!o)return{ok:false,errors:["查無訂單編號 "+id]};return{ok:true,o}}
-function decide(id,act){const o=ORD.find(x=>x.id===id);if(!o)return"找不到訂單";const L=o.quote.lines;
- if(act==="approve"&&o.status==="pending_approval"){o.status="approved"}
- else if(act==="reject"&&o.status==="pending_approval"){L.forEach(l=>DB[l.name].stock+=l.qty);o.status="rejected"}
- else if(act==="undo"&&o.status!=="pending_approval"){if(o.status==="rejected"){if(L.some(l=>DB[l.name].stock<l.qty))return"無法撤銷：庫存不足";L.forEach(l=>DB[l.name].stock-=l.qty)}o.status="pending_approval"}
- else return"此訂單狀態不能執行這個動作";save();return""}
-const receipt=o=>{const q=o.quote;return`===== 訂單明細 ${o.id} =====\n顧客：${o.customer}\n`+q.lines.map(l=>`  ${l.name} x${l.qty}  $${l.amount} ${l.note}`).join("\n")+`\n原價：$${q.original}\n促銷後：$${q.after}\n滿千折百：-$${q.cut}\n會員折扣：${q.member?"是":"否"}\n應付：$${q.total}\n狀態：${o.status}（${ST[o.status]}）\n=========================`};
+  if(!customer)return{ok:false,errors:["缺少顧客姓名"]};
+  const isMem=member||!!MEM[customer];
+  const q=quote(items,isMem,customer);
+  if(!q.ok)return{ok:false,errors:q.errors};
+  q.lines.forEach(l=>DB[l.name].stock-=l.qty);
+  const id="A"+String(ORD.length+1).padStart(3,"0");
+  ORD.push({id,customer,quote:q,status:"pending_approval",reason:""});
+  save();
+  return{ok:true,id,total:q.total}
+}
+
+function check(id){
+  if(!ORD.length)return{ok:false,errors:["目前沒有任何訂單紀錄"]};
+  id=String(id||"").trim().toUpperCase();
+  const o=id?ORD.find(x=>x.id===id):ORD[ORD.length-1];
+  if(!o)return{ok:false,errors:["查無訂單編號 "+id]};
+  return{ok:true,o}
+}
+
+function decide(id,act,reason=""){
+  const o=ORD.find(x=>x.id===id);
+  if(!o)return"找不到訂單";
+  const L=o.quote.lines;
+  const mObj=MEM[o.customer];
+  if(act==="approve"&&o.status==="pending_approval"){
+    o.status="approved";o.reason="";
+    if(mObj&&o.quote.hasDrink){
+      if(o.quote.drinkDiscount>0){
+        mObj.drinkOrders=Math.max(0,(mObj.drinkOrders||0)-5)+1;
+      }else{
+        mObj.drinkOrders=(mObj.drinkOrders||0)+1;
+      }
+    }
+  }else if(act==="reject"&&o.status==="pending_approval"){
+    if(!reason.trim())return"請輸入拒絕原因再退回";
+    L.forEach(l=>DB[l.name].stock+=l.qty);
+    o.status="rejected";o.reason=reason.trim();
+  }else if(act==="undo"&&o.status!=="pending_approval"){
+    if(o.status==="rejected"){
+      if(L.some(l=>DB[l.name].stock<l.qty))return"無法撤銷：庫存不足";
+      L.forEach(l=>DB[l.name].stock-=l.qty);
+      o.reason="";
+    }else if(o.status==="approved"&&mObj&&o.quote.hasDrink){
+      mObj.drinkOrders=Math.max(0,(mObj.drinkOrders||0)-1);
+    }
+    o.status="pending_approval";
+  }else return"此訂單狀態不能執行這個動作";
+  save();return"";
+}
+
+const receipt=o=>{
+  const q=o.quote;
+  return`===== 訂單明細 ${o.id} =====\n顧客：${o.customer}\n`+
+    q.lines.map(l=>`  ${l.name} x${l.qty}  $${l.amount} ${l.note}`).join("\n")+
+    `\n原價：$${q.original}\n優惠後：$${q.after}`+
+    (q.drinkDiscount?`\n飲料集點折抵：-$${q.drinkDiscount}`:"")+
+    `\n會員身分：${q.member?"是":"否"}\n應付：$${q.total}\n狀態：${o.status}（${ST[o.status]}）`+
+    (o.reason?`\n退回原因：${o.reason}`:"")+
+    `\n=========================`
+};
+
 // ---- 路由：LLM（選配）或關鍵字解析 ----
 const S={last:[],hist:[],ask:null},CN={一:1,二:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10};
-const num=s=>{if(/^\d+$/.test(s))return+s;if(s==="十")return 10;if(s[0]==="十")return 10+(CN[s[1]]||0);if(s.length===2&&s[1]==="十")return CN[s[0]]*10;if(s.length===3&&s[1]==="十")return CN[s[0]]*10+CN[s[2]];return CN[s]||null};
-function parseItems(m){const out=[],N="([0-9]+|[一二兩三四五六七八九十]+)",names=Object.keys(DB).concat(Object.keys(ALIAS));
- for(const a of names){const full=ALIAS[a]||a;if(out.some(x=>x.name===full))continue;
-  const r=m.match(new RegExp(N+"\\s*[份杯個片塊包件]?\\s*"+a))||m.match(new RegExp(a+"\\s*[xX*買要]?\\s*"+N));
-  if(r){const q=num(r[1]);if(q)out.push({name:full,qty:q})}}return out}
-function fallback(m){const member=/會員/.test(m),items=parseItems(m);let c=m.match(/(?:我叫|我是|姓名[:：]?)\s*([^\s，,。]{1,10})/);
- if(S.ask&&!c&&m.length<=8&&!/\d/.test(m))c=[0,m.trim()];
- if(/菜單|有什麼|價格表|賣什麼/.test(m))return{tool:"get_menu",args:{}};
- const ppl=m.match(/(\d+)\s*人/),bud=m.match(/預算\s*(\d+)/)||m.match(/(\d+)\s*元/);
- if(ppl&&bud&&/茶會|活動|規劃|聚會/.test(m))return{tool:"plan_party",args:{people:+ppl[1],budget:+bud[1],member}};
- if(/訂單|狀態|完成了嗎|審核了嗎/.test(m)&&!items.length){const id=m.match(/A\d{3}/i);return{tool:"check_order",args:{order_id:id?id[0]:""}}}
- if(S.ask&&c)return{tool:"submit_order",args:{items:S.ask,customer:c[1],member}};
- if(/下單|我要|我想買|訂/.test(m)||(c&&S.last.length)){const it=items.length?items:S.last;
-  if(!it.length)return{tool:"clarify",args:{question:"請問要買什麼、幾份呢？"}};
-  if(!c)return{tool:"clarify",args:{question:"請問顧客姓名？",pending:it}};
-  return{tool:"submit_order",args:{items:it,customer:c[1],member}}}
- if(items.length)return{tool:"quote_order",args:{items,member}};
- return{tool:"clarify",args:{question:"可以再說清楚一點嗎？例如：珍珠奶茶買3杯多少錢？"}}}
+const num=s=>{
+  if(/^\d+$/.test(s))return+s;
+  if(s==="十")return 10;
+  if(s[0]==="十")return 10+(CN[s[1]]||0);
+  if(s.length===2&&s[1]==="十")return CN[s[0]]*10;
+  if(s.length===3&&s[1]==="十")return CN[s[0]]*10+CN[s[2]];
+  return CN[s]||null
+};
+
+function parseItems(m){
+  const out=[],N="([0-9]+|[一二兩三四五六七八九十]+)";
+  const keys=Object.keys(DB).sort((a,b)=>b.length-a.length).concat(Object.keys(ALIAS));
+  for(const a of keys){
+    const full=match(a);if(!full||out.some(x=>x.name===full))continue;
+    const r=m.match(new RegExp(N+"\\s*[份杯個片塊包件]?\\s*"+a))||m.match(new RegExp(a+"\\s*[xX*買要]?\\s*"+N));
+    if(r){const q=num(r[1]);if(q)out.push({name:full,qty:q})}
+  }
+  return out
+}
+
+function fallback(m){
+  const member=/會員/.test(m),items=parseItems(m);
+  let c=m.match(/(?:我叫|我是|姓名[:：]?)\s*([^\s，,。]{1,10})/);
+  if(S.ask&&!c&&m.length<=8&&!/\d/.test(m))c=[0,m.trim()];
+  if(/菜單|有什麼|價格表|賣什麼/.test(m))return{tool:"get_menu",args:{}};
+  if(/會員.*優惠|怎麼辦會員|優惠.*多少/.test(m))return{tool:"clarify",args:{question:"一般民眾享指定品項優惠；會員享專屬優惠（如紅茶買一送一、珍奶兩件7折、拿鐵兩件6折、蜂蜜蛋糕兩件7折、草莓蛋糕兩件8折、抹茶拿鐵兩件9折），且買5次飲料下次總體折10元。留聯絡方式可收新品通知，五星好評秀照片可獲一份蜂蜜蛋糕！"}};
+  const ppl=m.match(/(\d+)\s*人/),bud=m.match(/預算\s*(\d+)/)||m.match(/(\d+)\s*元/);
+  if(ppl&&bud&&/茶會|活動|規劃|聚會/.test(m))return{tool:"plan_party",args:{people:+ppl[1],budget:+bud[1],member}};
+  if(/訂單|狀態|完成了嗎|審核了嗎|退回|原因/.test(m)&&!items.length){const id=m.match(/A\d{3}/i);return{tool:"check_order",args:{order_id:id?id[0]:""}}}
+  if(S.ask&&c)return{tool:"submit_order",args:{items:S.ask,customer:c[1],member}};
+  if(/下單|我要|我想買|訂/.test(m)||(c&&S.last.length)){
+    const it=items.length?items:S.last;
+    if(!it.length)return{tool:"clarify",args:{question:"請問要買什麼、幾份呢？"}};
+    if(!c)return{tool:"clarify",args:{question:"請問顧客姓名？",pending:it}};
+    return{tool:"submit_order",args:{items:it,customer:c[1],member}}
+  }
+  if(items.length)return{tool:"quote_order",args:{items,member}};
+  return{tool:"clarify",args:{question:"可以再說清楚一點嗎？例如：珍珠奶茶買2杯多少錢？"}}
+}
+
 const cfg=()=>store.get("cfg",{url:"https://api.groq.com/openai/v1/chat/completions",key:""});
-const SYS=`你是店長助理的路由器，只輸出一個 JSON，不要回答問題。工具：get_menu{}；quote_order{items:[{name,qty}],member};plan_party{people,budget,member};submit_order{items(可空=沿用上次試算),customer,member};check_order{order_id(可空)};clarify{question}。缺數量或姓名選 clarify；不要自己算錢；品項、數量、姓名要合併先前對話；下單意圖且資訊齊全才 submit_order，只問價錢用 quote_order。輸出格式：{"tool":"名稱","args":{...}}`;
-async function route(m){const c=cfg();if(!c.key)return{req:fallback(m),mode:"內建解析"};
- try{const r=await fetch(c.url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+c.key},body:JSON.stringify({model:"openai/gpt-oss-120b",temperature:0,messages:[{role:"system",content:SYS+"\n上次試算品項："+JSON.stringify(S.last)},...S.hist.slice(-6),{role:"user",content:m}]})});
-  if(!r.ok)throw new Error(r.status);const t=(await r.json()).choices[0].message.content,j=t.match(/\{[\s\S]*\}/);if(!j)throw 0;return{req:JSON.parse(j[0]),mode:"LLM"}}
- catch(e){return{req:fallback(m),mode:"內建解析（LLM 呼叫失敗）"}}}
-const fq=q=>q.lines.map(l=>`・${l.name} ×${l.qty}　$${l.amount}${l.note?"（"+l.note+"）":""}`).join("\n")+`\n原價 $${q.original}，促銷後 $${q.after}，滿千折百 -$${q.cut}，${q.member?"會員 95 折，":""}應付 $${q.total}`;
-function run(req){const t=req.tool,a=req.args&&typeof req.args==="object"?req.args:{};
- if(!TOOLS.includes(t))return"不合法的工具請求，已拒絕";
- if(t==="clarify"){S.ask=a.pending||null;return a.question||"可以再說清楚一點嗎？"}
- S.ask=null;
- if(t==="get_menu")return"菜單與庫存：\n"+Object.entries(DB).map(([n,v])=>`・${n}　$${v.price}　庫存 ${v.stock}　優惠：${PROMO[v.promo]}`).join("\n");
- if(t==="quote_order"){const q=quote(a.items,!!a.member);if(!q.ok)return"無法試算："+q.errors.join("；");S.last=a.items;return"試算結果：\n"+fq(q)}
- if(t==="plan_party"){const p=plan(a.people,a.budget,!!a.member);if(!p.ok)return p.steps.concat(["無法規劃："+p.errors.join("；")]).join("\n");S.last=p.items;return p.steps.join("\n")+"\n\n"+fq(p.quote)+"\n\n要下單的話請告訴我姓名。"}
- if(t==="submit_order"){const it=a.items&&a.items.length?a.items:S.last;if(!it.length)return"沒有可下單的品項，請先試算";const r=submit(it,a.customer,!!a.member);if(!r.ok)return"訂單未送出："+r.errors.join("；");S.last=[];return`已送出訂單 ${r.id}，應付 $${r.total}。\n狀態：待主管審核（尚未完成），審核通過後會產生明細與感謝卡。`}
- if(t==="check_order"){const r=check(a.order_id);if(!r.ok)return r.errors.join("；");const o=r.o;return`訂單 ${o.id}（${o.customer}）\n狀態：${ST[o.status]}\n品項：${o.quote.lines.map(l=>l.name+"×"+l.qty).join("、")}\n應付 $${o.quote.total}`}}
+const SYS=`你是店長助理的路由器，只輸出一個 JSON。工具：get_menu{}；quote_order{items:[{name,qty}],member}；plan_party{people,budget,member}；submit_order{items(可空=沿用上次試算),customer,member}；check_order{order_id(可空)}；clarify{question}。規則：1.未提及會員時一律預設 member:false，不要反覆追問是否為會員。2.若使用者詢問會員優惠、折扣或如何辦會員，用 clarify 直接回答規則（留聯絡方式收新品通知、五星好評秀照片送蜂蜜蛋糕、會員有指定品項折扣且買5次飲料下次總體折10元）。3.缺品項數量或下單缺姓名才用 clarify 追問。4.不要自己算錢；合併先前對話。輸出格式：{"tool":"名稱","args":{...}}`;
+
+async function route(m){
+  const c=cfg();
+  if(!c.key)return{req:fallback(m),mode:"內建解析"};
+  try{
+    const r=await fetch(c.url,{
+      method:"POST",
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+c.key},
+      body:JSON.stringify({
+        model:"llama-3.3-70b-versatile",
+        temperature:0,
+        messages:[{role:"system",content:SYS+"\n上次試算品項："+JSON.stringify(S.last)},...S.hist.slice(-6),{role:"user",content:m}]
+      })
+    });
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const t=(await r.json()).choices[0].message.content||"";
+    const j=t.match(/\{[\s\S]*\}/);
+    if(!j)throw new Error("無 JSON");
+    return{req:JSON.parse(j[0]),mode:"LLM"}
+  }catch(e){
+    return{req:fallback(m),mode:"內建解析（LLM 失敗："+(e.message||e)+"）"}
+  }
+}
+
+const fq=q=>q.lines.map(l=>`・${l.name} ×${l.qty} $${l.amount}${l.note?"（"+l.note+"）":""}`).join("\n")+
+  `\n原價 $${q.original}，優惠後 $${q.after}`+
+  (q.drinkDiscount?`，飲料集點折 -$${q.drinkDiscount}`:"")+
+  `${q.member?"，會員優惠":""}，應付 $${q.total}`;
+
+function run(req){
+  const t=req.tool,a=req.args&&typeof req.args==="object"?req.args:{};
+  if(!TOOLS.includes(t))return"不合法的工具請求，已拒絕";
+  if(t==="clarify"){S.ask=a.pending||null;return a.question||"可以再說清楚一點嗎？"}
+  S.ask=null;
+  if(t==="get_menu")return"菜單與庫存：\n"+Object.entries(DB).map(([n,v])=>
+    `・${n} $${v.price} 庫存 ${v.stock} 一般：${PLABEL[v.promo]} 會員：${PLABEL[v.mPromo]}`
+  ).join("\n");
+  if(t==="quote_order"){
+    const q=quote(a.items,!!a.member);
+    if(!q.ok)return"無法試算："+q.errors.join("；");
+    S.last=a.items;return"試算結果：\n"+fq(q)
+  }
+  if(t==="plan_party"){
+    const p=plan(a.people,a.budget,!!a.member);
+    if(!p.ok)return p.steps.concat(["無法規劃："+p.errors.join("；")]).join("\n");
+    S.last=p.items;return p.steps.join("\n")+"\n\n"+fq(p.quote)+"\n\n要下單的話請告訴我姓名。"
+  }
+  if(t==="submit_order"){
+    const it=a.items&&a.items.length?a.items:S.last;
+    if(!it.length)return"沒有可下單的品項，請先試算";
+    const r=submit(it,a.customer,!!a.member);
+    if(!r.ok)return"訂單未送出："+r.errors.join("；");
+    S.last=[];return`已送出訂單 ${r.id}，應付 $${r.total}。\n狀態：待主管審核（尚未完成），審核通過後會產生明細與感謝卡。`
+  }
+  if(t==="check_order"){
+    const r=check(a.order_id);
+    if(!r.ok)return r.errors.join("；");
+    const o=r.o;
+    return`訂單 ${o.id}（${o.customer}）\n狀態：${ST[o.status]}`+
+      (o.reason?`\n拒絕原因：${o.reason}`:"")+
+      `\n品項：${o.quote.lines.map(l=>l.name+"×"+l.qty).join("、")}\n應付 $${o.quote.total}`
+  }
+}
+
 // ---- 感謝卡（Canvas 幾何色塊）----
-const PAL=[["#FFF9EE","#E3FCF9","#2D9970","#5BCDAB","#FFA0A6","#FFE082"],["#FFF8E9","#FFE9ED","#C96A7B","#F7B2BD","#A8E6CF","#FFD3B6"],["#F4FAFF","#E6F2FF","#3B7A9E","#8ECAE6","#FFB5A7","#FDE4CF"]];
-function card(o){const cv=document.getElementById("cv"),x=cv.getContext("2d"),k=cv.width/768,p=PAL[[...o.id].reduce((s,c)=>s+c.charCodeAt(0),0)%3];
- const R=(a,b,w,h,r,f,s)=>{x.beginPath();x.roundRect?x.roundRect(a*k,b*k,w*k,h*k,r*k):x.rect(a*k,b*k,w*k,h*k);if(f){x.fillStyle=f;x.fill()}if(s){x.strokeStyle=s;x.lineWidth=8*k;x.stroke()}};
- const C=(cx,cy,r,f,s)=>{x.beginPath();x.arc(cx*k,cy*k,r*k,0,7);if(f){x.fillStyle=f;x.fill()}if(s){x.strokeStyle=s;x.lineWidth=8*k;x.stroke()}};
- x.fillStyle=p[0];x.fillRect(0,0,cv.width,cv.height);R(56,56,656,656,56,p[1],p[2]);R(120,140,260,220,36,p[3]);C(529,259,119,p[4]);R(120,400,340,210,36,p[5]);C(569,499,79,p[3]);C(384,384,100,p[0],p[2]);C(384,384,50,p[4])}
-// ---- 畫面 ----
+const PAL=[["#FFF9EE","#FFC78E","#D26900","#FFB36B","#FFA0A6","#FFE082"],["#FFF8E9","#FFE9ED","#C96A7B","#F7B2BD","#FFB36B","#FFD3B6"],["#F4FAFF","#FFE6CC","#D26900","#FFB36B","#FFA0A6","#FFF4CC"]];
+function card(o){
+  const cv=document.getElementById("cv"),x=cv.getContext("2d"),k=cv.width/768,p=PAL[[...o.id].reduce((s,c)=>s+c.charCodeAt(0),0)%3];
+  const R=(a,b,w,h,r,f,s)=>{x.beginPath();x.roundRect?x.roundRect(a*k,b*k,w*k,h*k,r*k):x.rect(a*k,b*k,w*k,h*k);if(f){x.fillStyle=f;x.fill()}if(s){x.strokeStyle=s;x.lineWidth=8*k;x.stroke()}};
+  const C=(cx,cy,r,f,s)=>{x.beginPath();x.arc(cx*k,cy*k,r*k,0,7);if(f){x.fillStyle=f;x.fill()}if(s){x.strokeStyle=s;x.lineWidth=8*k;x.stroke()}};
+  x.fillStyle=p[0];x.fillRect(0,0,cv.width,cv.height);R(56,56,656,656,56,p[1],p[2]);R(120,140,260,220,36,p[3]);C(529,259,119,p[4]);R(120,400,340,210,36,p[5]);C(569,499,79,p[3]);C(384,384,100,p[0],p[2]);C(384,384,50,p[4])
+}
+
+// ---- 畫面與互動 ----
 const $=id=>document.getElementById(id),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 function say(text,who,tag){const d=el("div",text,"m "+who);if(tag){d.append(el("div","⚪ "+tag,"t"))}$("log").append(d);$("log").scrollTop=1e9}
-$("f").onsubmit=async e=>{e.preventDefault();const m=$("q").value.trim();if(!m)return;$("q").value="";say(m,"u");
- const{req,mode}=await route(m),ans=run(req);say(ans,"a","本次工具："+req.tool+"（"+mode+"）");S.hist.push({role:"user",content:m},{role:"assistant",content:ans})};
-["菜單有什麼？","珍珠奶茶買3杯多少錢？會員","我們公司要辦30人茶會，預算3000元，請幫我規劃","就照這個下單，我叫小明","我要兩份蛋糕","A001 訂單完成了嗎？"].forEach(t=>{const b=el("button",t,"sm");b.onclick=()=>{$("q").value=t;$("f").requestSubmit()};$("ex").append(b)});
+
+$("f").onsubmit=async e=>{
+  e.preventDefault();const m=$("q").value.trim();if(!m)return;$("q").value="";say(m,"u");
+  const{req,mode}=await route(m),ans=run(req);
+  say(ans,"a","本次工具："+req.tool+"（"+mode+"）");
+  S.hist.push({role:"user",content:m},{role:"assistant",content:ans})
+};
+
+["菜單有什麼？","珍珠奶茶買2杯多少錢？","會員有什麼優惠？","我們公司要辦30人茶會，預算3000元，請幫我規劃","就照這個下單，我叫小明","A001 訂單完成了嗎？"].forEach(t=>{
+  const b=el("button",t,"sm");b.onclick=()=>{$("q").value=t;$("f").requestSubmit()};$("ex").append(b)
+});
+
+function ensureMember(name,contact=""){
+  if(!MEM[name])MEM[name]={name,contact,drinkOrders:0,vouchers:0,reviewed:false};
+  else if(contact)MEM[name].contact=contact;
+  return MEM[name];
+}
+
+$("mf").onsubmit=e=>{
+  e.preventDefault();
+  const name=$("mname").value.trim(),contact=$("mcontact").value.trim();
+  if(!name||!contact)return;
+  ensureMember(name,contact);save();
+  $("mmsg").textContent=`已為 ${name} 建立會員資格並記錄聯絡方式（${contact}），新品與活動將第一時間通知！`;
+  $("mf").reset();renderNotices();
+};
+
+let photoData="";
+$("rphoto").onchange=e=>{
+  const f=e.target.files&&e.target.files[0];
+  if(!f){photoData="";$("rpreview").hidden=true;return}
+  const rd=new FileReader();
+  rd.onload=()=>{photoData=rd.result;$("rpreview").src=photoData;$("rpreview").hidden=false};
+  rd.readAsDataURL(f);
+};
+
+$("rfv").onsubmit=e=>{
+  e.preventDefault();
+  const name=$("rname").value.trim(),star=+$("rstar").value;
+  if(!name)return;
+  if(star<5||!photoData){$("rmsg2").textContent="請選擇 5 星好評並上傳一張照片才能領取蜂蜜蛋糕喔！";return}
+  const m=ensureMember(name);
+  if(m.reviewed){$("rmsg2").textContent=`${name} 已經領過五星好評蜂蜜蛋糕囉！`;return}
+  m.reviewed=true;m.vouchers=(m.vouchers||0)+1;
+  if(DB["蜂蜜蛋糕"]&&DB["蜂蜜蛋糕"].stock>0)DB["蜂蜜蛋糕"].stock-=1;
+  save();renderStock();
+  $("rmsg2").textContent=`感謝 ${name} 的五星好評！已開通會員並發放「蜂蜜蛋糕兌換券 ×1」（已同步扣減庫存 1 份）。`;
+  $("rfv").reset();photoData="";$("rpreview").hidden=true;
+};
+
+$("mqf").onsubmit=e=>{
+  e.preventDefault();
+  const name=$("mqname").value.trim(),m=MEM[name];
+  if(!m){$("minfo").textContent="查無此會員姓名，可先至上方加入會員或送出五星好評。";return}
+  const left=Math.max(0,5-((m.drinkOrders||0)%5));
+  $("minfo").textContent=`會員：${m.name}｜聯絡方式：${m.contact||"未填"}｜已核准飲料訂單：${m.drinkOrders||0} 次（再 ${left===0&&m.drinkOrders>0?0:left} 次可享下次總體折10元）｜蜂蜜蛋糕兌換券：${m.vouchers||0} 張`;
+};
+
+$("nf").onsubmit=e=>{
+  e.preventDefault();
+  const txt=$("ntext").value.trim();if(!txt)return;
+  NOTICES.unshift({text:txt,time:new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit"})});
+  save();$("ntext").value="";
+  const cnt=Object.values(MEM).filter(x=>x.contact).length;
+  $("nmsg").textContent=`已發布通知（目前共有 ${cnt} 位已留聯絡方式會員可收到推播）。`;
+  renderNotices();
+};
+
+function renderNotices(){
+  const hasContact=Object.values(MEM).some(x=>x.contact);
+  if(!NOTICES.length||!hasContact){$("notice").hidden=true;return}
+  $("notice").hidden=false;
+  $("notice").textContent=`🔔 會員專屬通知（${NOTICES[0].time}）：${NOTICES[0].text}`;
+}
+
 let shown=null;
-function orderRow(o,btns){const d=el("div",null,"ord");d.append(el("div",`${o.id}｜${o.customer}｜$${o.quote.total}｜${o.quote.lines.map(l=>l.name+"×"+l.qty).join("、")}｜${ST[o.status]}`));
- btns.forEach(([t,a,c])=>{const b=el("button",t,"sm "+c);b.onclick=()=>{const err=decide(o.id,a);if(err)alert(err);else if(a==="approve"){shown=o;showOut(o)}renderReview();renderStock()};d.append(" ",b)});return d}
-function showOut(o){$("out").hidden=false;$("rcpt").textContent=receipt(o);$("cap").textContent=`謝謝 ${o.customer}！感謝您購買 ${o.quote.lines.map(l=>l.name).join("、")} 💖`;card(o)}
-function renderReview(){const P=$("pend"),D=$("done");P.replaceChildren();D.replaceChildren();
- ORD.filter(o=>o.status==="pending_approval").forEach(o=>P.append(orderRow(o,[["同意 ✅","approve","pri"],["退回 ❌","reject","no"]])));
- ORD.filter(o=>o.status!=="pending_approval").forEach(o=>D.append(orderRow(o,[["取消審核 ↩️","undo",""]])));
- if(!P.children.length)P.append(el("p","目前沒有待審訂單"));if(!D.children.length)D.append(el("p","尚無已處理訂單"));
- if(shown&&ORD.find(o=>o.id===shown.id&&o.status==="approved"))showOut(ORD.find(o=>o.id===shown.id));else $("out").hidden=true}
-function renderStock(){const t=$("st");t.replaceChildren();const h=el("tr");["商品","單價","庫存","優惠"].forEach(x=>h.append(el("th",x)));t.append(h);
- Object.entries(DB).forEach(([n,v])=>{const r=el("tr");[n,"$"+v.price,v.stock,PROMO[v.promo]].forEach(x=>r.append(el("td",x)));t.append(r)});
- const s=$("rn");if(!s.children.length)Object.keys(DB).forEach(n=>s.append(el("option",n)))}
-$("rf").onsubmit=e=>{e.preventDefault();const q=parseInt($("rq").value,10);if(!(q>=0))return;DB[$("rn").value].stock=q;save();renderStock()};
-$("reset").onclick=()=>{if(!confirm("確定重置所有庫存與訂單？"))return;DB=JSON.parse(JSON.stringify(MENU0));ORD=[];S.last=[];S.ask=null;shown=null;save();renderStock();renderReview();$("rmsg").textContent="已重置"};
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));["chat","review","stock"].forEach(i=>$(i).hidden=i!==b.dataset.t);renderReview();renderStock()});
+function orderRow(o,btns){
+  const d=el("div",null,"ord");
+  d.append(el("div",`${o.id}｜${o.customer}｜$${o.quote.total}｜${o.quote.lines.map(l=>l.name+"×"+l.qty).join("、")}｜${ST[o.status]}`+(o.reason?`｜原因：${o.reason}`:"")));
+  if(o.status==="pending_approval"){
+    const rin=el("input",null,"sm");
+    rin.placeholder="若要退回，請輸入拒絕原因";
+    rin.style.marginTop="6px";rin.style.marginRight="6px";
+    d.append(rin);
+    btns.forEach(([t,a,c])=>{
+      const b=el("button",t,"sm "+c);
+      b.onclick=()=>{
+        const err=decide(o.id,a,rin.value);
+        if(err)return alert(err);
+        if(a==="approve"){shown=o;showOut(o)}
+        renderReview();renderStock();
+      };
+      d.append(" ",b);
+    });
+  }else{
+    btns.forEach(([t,a,c])=>{
+      const b=el("button",t,"sm "+c);
+      b.onclick=()=>{
+        const err=decide(o.id,a);
+        if(err)return alert(err);
+        renderReview();renderStock();
+      };
+      d.append(" ",b);
+    });
+  }
+  return d;
+}
+
+function showOut(o){
+  $("out").hidden=false;$("rcpt").textContent=receipt(o);
+  $("cap").textContent=`謝謝 ${o.customer}！感謝您購買 ${o.quote.lines.map(l=>l.name).join("、")} 💖`;
+  card(o);
+}
+
+function renderKPI(){
+  const app=ORD.filter(o=>o.status==="approved");
+  const pend=ORD.filter(o=>o.status==="pending_approval");
+  const rej=ORD.filter(o=>o.status==="rejected");
+  const rev=app.reduce((s,o)=>s+o.quote.total,0);
+  const pSum=pend.reduce((s,o)=>s+o.quote.total,0);
+  const rSum=rej.reduce((s,o)=>s+o.quote.total,0);
+  const k=$("kpi");k.replaceChildren();
+  [
+    ["已核准總收益","$"+rev],
+    ["成交訂單數",app.length+" 筆"],
+    ["待審核金額","$"+pSum],
+    ["已退回金額","$"+rSum]
+  ].forEach(([l,v])=>{
+    const box=el("div",null,"kpi");
+    box.append(el("div",l,"t"),el("div",v,"v"));
+    k.append(box);
+  });
+}
+
+function renderReview(){
+  renderKPI();
+  const P=$("pend"),D=$("done");P.replaceChildren();D.replaceChildren();
+  ORD.filter(o=>o.status==="pending_approval").forEach(o=>P.append(orderRow(o,[["同意 ✅","approve","pri"],["退回 ❌","reject","no"]])));
+  ORD.filter(o=>o.status!=="pending_approval").forEach(o=>D.append(orderRow(o,[["取消審核 ↩️","undo",""]])));
+  if(!P.children.length)P.append(el("p","目前沒有待審訂單"));
+  if(!D.children.length)D.append(el("p","尚無已處理訂單"));
+  if(shown&&ORD.find(o=>o.id===shown.id&&o.status==="approved"))showOut(ORD.find(o=>o.id===shown.id));
+  else $("out").hidden=true;
+}
+
+function renderStock(){
+  const t=$("st");t.replaceChildren();
+  const h=el("tr");["商品","單價","庫存","一般優惠","會員優惠"].forEach(x=>h.append(el("th",x)));t.append(h);
+  Object.entries(DB).forEach(([n,v])=>{
+    const r=el("tr");[n,"$"+v.price,v.stock,PLABEL[v.promo],PLABEL[v.mPromo]].forEach(x=>r.append(el("td",x)));t.append(r)
+  });
+  const s=$("rn");if(!s.children.length)Object.keys(DB).forEach(n=>s.append(el("option",n)));
+}
+
+$("rf").onsubmit=e=>{
+  e.preventDefault();const q=parseInt($("rq").value,10);if(!(q>=0))return;
+  DB[$("rn").value].stock=q;save();renderStock();
+};
+
+$("reset").onclick=()=>{
+  if(!confirm("確定重置所有庫存、訂單、會員與通知資料？"))return;
+  DB=JSON.parse(JSON.stringify(MENU0));ORD=[];MEM={};NOTICES=[];
+  S.last=[];S.ask=null;shown=null;save();
+  renderStock();renderReview();renderNotices();
+  $("minfo").textContent="尚未查詢會員。";$("rmsg").textContent="已重置";
+};
+
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  ["chat","member","review","stock"].forEach(i=>$(i).hidden=i!==b.dataset.t);
+  renderReview();renderStock();renderNotices();
+});
+
 $("cfgb").onclick=()=>{$("cfg").hidden=!$("cfg").hidden;const c=cfg();$("url").value=c.url;$("key").value=c.key};
 $("cfgsave").onclick=()=>{store.set("cfg",{url:$("url").value.trim(),key:$("key").value.trim()});$("cfgmsg").textContent="已儲存"};
-say("您好，我是小紅店長 🍵 可以查菜單、試算、規劃茶會、下單或查訂單狀態。","a");renderStock();renderReview();
+
+say("您好，我是小紅店長 🍵 可以查菜單、試算、規劃茶會、下單或查訂單狀態。","a");
+renderStock();renderReview();renderNotices();
 </script></body></html>
