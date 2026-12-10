@@ -275,10 +275,11 @@ const num=s=>{
 function parseItems(m){
   const out=[],N="([0-9]+|[一二兩三四五六七八九十]+)";
   const keys=Object.keys(DB).sort((a,b)=>b.length-a.length).concat(Object.keys(ALIAS));
+  let rest=m;
   for(const a of keys){
-    const full=match(a);if(!full||out.some(x=>x.name===full))continue;
-    const r=m.match(new RegExp(N+"\\s*[份杯個片塊包件]?\\s*"+a))||m.match(new RegExp(a+"\\s*[xX*買要]?\\s*"+N));
-    if(r){const q=num(r[1]);if(q)out.push({name:full,qty:q})}
+    const full=ALIAS[a]||a;if(out.some(x=>x.name===full))continue;
+    const r=rest.match(new RegExp(N+"\\s*[份杯個片塊包件]?\\s*"+a))||rest.match(new RegExp(a+"\\s*[xX*買要]?\\s*"+N));
+    if(r){const q=num(r[1]);if(q){out.push({name:full,qty:q});rest=rest.replace(r[0],"　")}}
   }
   return out
 }
@@ -307,19 +308,18 @@ const cfg=()=>store.get("cfg",{url:"https://api.groq.com/openai/v1/chat/completi
 const SYS=`你是店長助理的路由器，只輸出一個 JSON。工具：get_menu{}；quote_order{items:[{name,qty}],member}；plan_party{people,budget,member}；submit_order{items(可空=沿用上次試算),customer,member}；check_order{order_id(可空)}；clarify{question}。規則：1.未提及會員時一律預設 member:false，不要反覆追問是否為會員。2.若使用者詢問會員優惠、折扣或如何辦會員，用 clarify 直接回答規則（留聯絡方式收新品通知、五星好評秀照片送蜂蜜蛋糕、會員有指定品項折扣且買5次飲料下次總體折10元）。3.缺品項數量或下單缺姓名才用 clarify 追問。4.不要自己算錢；合併先前對話。輸出格式：{"tool":"名稱","args":{...}}`;
 
 async function route(m){
+  const apiUrl=u=>{u=(u||"").trim().replace(/\/+$/,"")||"https://api.groq.com/openai/v1/chat/completions";return /\/chat\/completions$/.test(u)?u:u+"/chat/completions"};
+async function route(m){
   const c=cfg();
   if(!c.key)return{req:fallback(m),mode:"內建解析"};
   try{
-    const r=await fetch(c.url,{
+    const r=await fetch(apiUrl(c.url),{
       method:"POST",
-      headers:{"Content-Type":"application/json",Authorization:"Bearer "+c.key},
-      body: JSON.stringify({
-      model: "openai/gpt-oss-120b",
-      temperature: 0,
-      messages: [{ role: "system", content: SYS + "\n上次試算品項：" + JSON.stringify(S.last) }, ...S.hist.slice(-6), { role: "user", content: m }]
-    })
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+c.key.trim()},
+      body:JSON.stringify({model:"openai/gpt-oss-120b",temperature:0,
+        messages:[{role:"system",content:SYS+"\n上次試算品項："+JSON.stringify(S.last)},...S.hist.slice(-6),{role:"user",content:m}]})
     });
-    if(!r.ok)throw new Error("HTTP "+r.status);
+    if(!r.ok){const b=await r.text();throw new Error("HTTP "+r.status+" "+b.slice(0,150))}
     const t=(await r.json()).choices[0].message.content||"";
     const j=t.match(/\{[\s\S]*\}/);
     if(!j)throw new Error("無 JSON");
