@@ -259,6 +259,7 @@ function decide(id,act,reason=""){
   }else return"此訂單狀態不能執行這個動作";
   save();return"";
 }
+
 function cancelOrder(id,customer=""){
   if(!ORD.length)return{ok:false,msg:"目前沒有任何訂單紀錄可取消。"};
   id=String(id||"").trim().toUpperCase();
@@ -286,6 +287,7 @@ function cancelOrder(id,customer=""){
   if(typeof renderStock==="function")renderStock();
   return{ok:true,msg:`已取消訂單 ${o.id}（${o.customer}），並已將商品數量回補至庫存。`};
 }
+
 const receipt=o=>{
   const q=o.quote;
   return`===== 訂單明細 ${o.id} =====\n顧客：${o.customer}\n`+
@@ -315,7 +317,7 @@ function parseItems(m){
   for(const a of keys){
     const full=ALIAS[a]||a;if(out.some(x=>x.name===full))continue;
     const r=rest.match(new RegExp(N+"\\s*[份杯個片塊包件]?\\s*"+a))||rest.match(new RegExp(a+"\\s*[xX*買要]?\\s*"+N));
-    if(r){const q=num(r[1]);if(q){out.push({name:full,qty:q});rest=rest.replace(r[0],"　")}}
+    if(r){const q=num(r[1]);if(q){out.push({name:full,qty:q});rest=rest.replace(r[0]," ")}}
   }
   return out
 }
@@ -330,10 +332,9 @@ function fallback(m){
   if(ppl&&bud&&/茶會|活動|規劃|聚會/.test(m))return{tool:"plan_party",args:{people:+ppl[1],budget:+bud[1],member}};
   if(/取消.*訂單|訂單.*取消|不要了|取消下單/.test(m)){
     const id=m.match(/A\d{3}/i);
-    const c=m.match(/(?:我叫|我是|姓名[:：]?)\s*([^\s，,。]{1,10})/);
-    return{tool:"cancel_order",args:{order_id:id?id[0]:"",customer:c?c[1]:""}};
+    const c2=m.match(/(?:我叫|我是|姓名[:：]?)\s*([^\s，,。]{1,10})/);
+    return{tool:"cancel_order",args:{order_id:id?id[0]:"",customer:c2?c2[1]:""}};
   }
-  if(/訂單|狀態|完成了嗎|審核了嗎|退回|原因/.test(m)&&!items.length){const id=m.match(/A\d{3}/i);return{tool:"check_order",args:{order_id:id?id[0]:""}}}
   if(/訂單|狀態|完成了嗎|審核了嗎|退回|原因/.test(m)&&!items.length){const id=m.match(/A\d{3}/i);return{tool:"check_order",args:{order_id:id?id[0]:""}}}
   if(S.ask&&c)return{tool:"submit_order",args:{items:S.ask,customer:c[1],member}};
   if(/下單|我要|我想買|訂/.test(m)||(c&&S.last.length)){
@@ -347,7 +348,7 @@ function fallback(m){
 }
 
 const cfg=()=>store.get("cfg",{url:DEFAULT_URL,key:""});
-const SYS=`你是店長助理的路由器，只輸出一個 JSON。工具：get_menu{}；quote_order{items:[{name,qty}],member}；plan_party{people,budget,member}；submit_order{items(可空=沿用上次試算),customer,member}；check_order{order_id(可空)}；cancel_order{order_id(可空),customer(可空)}；clarify{question}。規則：...
+const SYS=`你是店長助理的路由器，只輸出一個 JSON。工具：get_menu{}；quote_order{items:[{name,qty}],member}；plan_party{people,budget,member}；submit_order{items(可空=沿用上次試算),customer,member}；check_order{order_id(可空)}；cancel_order{order_id(可空),customer(可空)}；clarify{question}。規則：1.未提及會員時一律預設 member:false，不要反覆追問是否為會員。2.若使用者詢問會員優惠、折扣或如何辦會員，用 clarify 直接回答規則（留聯絡方式收新品通知、五星好評秀照片送蜂蜜蛋糕、會員有指定品項折扣且買5次飲料下次總體折10元）。3.缺品項數量或下單缺姓名才用 clarify 追問。4.不要自己算錢；合併先前對話。輸出格式：{"tool":"名稱","args":{...}}`;
 
 const apiUrl=u=>{
   u=(u||"").trim().replace(/\/+$/,"")||DEFAULT_URL;
