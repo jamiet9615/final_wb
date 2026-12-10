@@ -26,8 +26,17 @@ td,th{border-bottom:2px dashed var(--line);padding:6px 8px;text-align:left}
 pre{white-space:pre-wrap;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px;overflow-x:auto}
 canvas{max-width:100%;border:3px solid var(--line);border-radius:20px;background:#fff}
 .thumb{max-width:160px;max-height:120px;border:2px solid var(--line);border-radius:12px;margin-top:6px;display:block}
+#err{background:#fff;border:3px solid #c00;border-radius:14px;padding:8px 12px;margin:8px 12px;color:#900;white-space:pre-wrap}
 [hidden]{display:none!important}
 </style></head><body>
+<script>
+/* 錯誤顯示：若程式出錯，畫面最上方會顯示原因，不會整頁無聲失效 */
+window.addEventListener("error",function(e){
+  var d=document.getElementById("err");
+  if(!d){d=document.createElement("div");d.id="err";document.body.insertBefore(d,document.body.firstChild)}
+  d.textContent="⚠️ 程式錯誤："+e.message+"（第 "+e.lineno+" 行）";
+});
+</script>
 <header><h1>🍵 智慧店長 Agent・小紅店長</h1><button id="cfgb" class="sm">⚙️ AI 設定</button></header>
 <main>
 <div id="cfg" class="box" hidden>
@@ -123,6 +132,7 @@ const PLABEL={none:"無",bogo:"買一送一",pair90:"兩件9折",pair80:"兩件8
 const ST={pending_approval:"待主管審核",approved:"已核准（已完成）",rejected:"已退回"};
 const ALIAS={"珍奶":"珍珠奶茶","奶綠":"綠茶"};
 const TOOLS=["get_menu","quote_order","plan_party","submit_order","check_order","clarify"];
+const DEFAULT_URL="https://api.groq.com/openai/v1/chat/completions";
 
 const store={
   get(k,d){try{const v=localStorage.getItem(k);if(v)return JSON.parse(v)}catch(e){}return JSON.parse(JSON.stringify(d))},
@@ -131,7 +141,7 @@ const store={
 
 let DB=store.get("menu_v2",MENU0);
 let ORD=store.get("orders_v2",[]);
-let MEM=store.get("members_v2",{}); // { [name]: {name, contact, drinkOrders, vouchers, reviewed} }
+let MEM=store.get("members_v2",{});
 let NOTICES=store.get("notices_v2",[]);
 
 const save=()=>{
@@ -288,8 +298,8 @@ function fallback(m){
   const member=/會員/.test(m),items=parseItems(m);
   let c=m.match(/(?:我叫|我是|姓名[:：]?)\s*([^\s，,。]{1,10})/);
   if(S.ask&&!c&&m.length<=8&&!/\d/.test(m))c=[0,m.trim()];
-  if(/菜單|有什麼|價格表|賣什麼/.test(m))return{tool:"get_menu",args:{}};
   if(/會員.*優惠|怎麼辦會員|優惠.*多少/.test(m))return{tool:"clarify",args:{question:"一般民眾享指定品項優惠；會員享專屬優惠（如紅茶買一送一、珍奶兩件7折、拿鐵兩件6折、蜂蜜蛋糕兩件7折、草莓蛋糕兩件8折、抹茶拿鐵兩件9折），且買5次飲料下次總體折10元。留聯絡方式可收新品通知，五星好評秀照片可獲一份蜂蜜蛋糕！"}};
+  if(/菜單|有什麼|價格表|賣什麼/.test(m))return{tool:"get_menu",args:{}};
   const ppl=m.match(/(\d+)\s*人/),bud=m.match(/預算\s*(\d+)/)||m.match(/(\d+)\s*元/);
   if(ppl&&bud&&/茶會|活動|規劃|聚會/.test(m))return{tool:"plan_party",args:{people:+ppl[1],budget:+bud[1],member}};
   if(/訂單|狀態|完成了嗎|審核了嗎|退回|原因/.test(m)&&!items.length){const id=m.match(/A\d{3}/i);return{tool:"check_order",args:{order_id:id?id[0]:""}}}
@@ -304,20 +314,26 @@ function fallback(m){
   return{tool:"clarify",args:{question:"可以再說清楚一點嗎？例如：珍珠奶茶買2杯多少錢？"}}
 }
 
-const cfg=()=>store.get("cfg",{url:"https://api.groq.com/openai/v1/chat/completions",key:""});
+const cfg=()=>store.get("cfg",{url:DEFAULT_URL,key:""});
 const SYS=`你是店長助理的路由器，只輸出一個 JSON。工具：get_menu{}；quote_order{items:[{name,qty}],member}；plan_party{people,budget,member}；submit_order{items(可空=沿用上次試算),customer,member}；check_order{order_id(可空)}；clarify{question}。規則：1.未提及會員時一律預設 member:false，不要反覆追問是否為會員。2.若使用者詢問會員優惠、折扣或如何辦會員，用 clarify 直接回答規則（留聯絡方式收新品通知、五星好評秀照片送蜂蜜蛋糕、會員有指定品項折扣且買5次飲料下次總體折10元）。3.缺品項數量或下單缺姓名才用 clarify 追問。4.不要自己算錢；合併先前對話。輸出格式：{"tool":"名稱","args":{...}}`;
 
-async function route(m){
-  const apiUrl=u=>{u=(u||"").trim().replace(/\/+$/,"")||"https://api.groq.com/openai/v1/chat/completions";return /\/chat\/completions$/.test(u)?u:u+"/chat/completions"};
+const apiUrl=u=>{
+  u=(u||"").trim().replace(/\/+$/,"")||DEFAULT_URL;
+  return /\/chat\/completions$/.test(u)?u:u+"/chat/completions";
+};
+
 async function route(m){
   const c=cfg();
   if(!c.key)return{req:fallback(m),mode:"內建解析"};
   try{
     const r=await fetch(apiUrl(c.url),{
       method:"POST",
-      headers:{"Content-Type":"application/json",Authorization:"Bearer "+c.key.trim()},
-      body:JSON.stringify({model:"openai/gpt-oss-120b",temperature:0,
-        messages:[{role:"system",content:SYS+"\n上次試算品項："+JSON.stringify(S.last)},...S.hist.slice(-6),{role:"user",content:m}]})
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+String(c.key).trim()},
+      body:JSON.stringify({
+        model:"openai/gpt-oss-120b",
+        temperature:0,
+        messages:[{role:"system",content:SYS+"\n上次試算品項："+JSON.stringify(S.last)},...S.hist.slice(-6),{role:"user",content:m}]
+      })
     });
     if(!r.ok){const b=await r.text();throw new Error("HTTP "+r.status+" "+b.slice(0,150))}
     const t=(await r.json()).choices[0].message.content||"";
@@ -554,8 +570,8 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   renderReview();renderStock();renderNotices();
 });
 
-$("cfgb").onclick=()=>{$("cfg").hidden=!$("cfg").hidden;const c=cfg();$("url").value=c.url;$("key").value=c.key};
-$("cfgsave").onclick=()=>{store.set("cfg",{url:$("url").value.trim(),key:$("key").value.trim()});$("cfgmsg").textContent="已儲存"};
+$("cfgb").onclick=()=>{$("cfg").hidden=!$("cfg").hidden;const c=cfg();$("url").value=c.url||DEFAULT_URL;$("key").value=c.key};
+$("cfgsave").onclick=()=>{store.set("cfg",{url:apiUrl($("url").value),key:$("key").value.trim()});$("cfgmsg").textContent="已儲存"};
 
 say("您好，我是小紅店長 🍵 可以查菜單、試算、規劃茶會、下單或查訂單狀態。","a");
 renderStock();renderReview();renderNotices();
