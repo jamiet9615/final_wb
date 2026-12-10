@@ -300,7 +300,7 @@ const receipt=o=>{
 };
 
 // ---- 路由：LLM（選配）或關鍵字解析 ----
-const S={last:[],hist:[],ask:null},CN={一:1,二:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10};
+const S={last:[],lastMember:false,hist:[],ask:null},CN={一:1,二:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10};
 const num=s=>{
   if(/^\d+$/.test(s))return+s;
   if(s==="十")return 10;
@@ -348,7 +348,7 @@ function fallback(m){
 }
 
 const cfg=()=>store.get("cfg",{url:DEFAULT_URL,key:""});
-const SYS=`你是店長助理的路由器，只輸出一個 JSON。工具：get_menu{}；quote_order{items:[{name,qty}],member}；plan_party{people,budget,member}；submit_order{items(可空=沿用上次試算),customer,member}；check_order{order_id(可空)}；cancel_order{order_id(可空),customer(可空)}；clarify{question}。規則：1.未提及會員時一律預設 member:false，不要反覆追問是否為會員。2.若使用者詢問會員優惠、折扣或如何辦會員，用 clarify 直接回答規則（留聯絡方式收新品通知、五星好評秀照片送蜂蜜蛋糕、會員有指定品項折扣且買5次飲料下次總體折10元）。3.缺品項數量或下單缺姓名才用 clarify 追問。4.不要自己算錢；合併先前對話。輸出格式：{"tool":"名稱","args":{...}}`;
+const SYS=`你是店長助理的路由器，只輸出一個 JSON。工具：get_menu{}；quote_order{items:[{name,qty}],member}；plan_party{people,budget,member}；submit_order{items(可空=沿用上次試算),customer,member}；check_order{order_id(可空)}；cancel_order{order_id(可空),customer(可空)}；clarify{question}。規則：1.未提及「會員」時一律預設 member:false，不要自行把沒提會員的人改成 member:true；若延續前一步且使用者沒改口，member 應與前一步一致。2.若使用者詢問會員優惠、折扣或如何辦會員，用 clarify 完整列出：留聯絡方式收新品通知、五星好評秀照片送蜂蜜蛋糕、會員專屬折扣（紅茶買一送一、珍奶兩件7折、拿鐵兩件6折、抹茶拿鐵兩件9折、蜂蜜蛋糕兩件7折、草莓蛋糕兩件8折；其餘品項同一般優惠）、累計買5次含飲料訂單下次總體折10元。3.只報品項數量問多少錢用 quote_order；明確要求下單或提供姓名確認下單用 submit_order；缺姓名下單用 clarify 追問。4.不要自己算錢；合併先前對話。輸出格式：{"tool":"名稱","args":{...}}`;
 
 const apiUrl=u=>{
   u=(u||"").trim().replace(/\/+$/,"")||DEFAULT_URL;
@@ -383,7 +383,7 @@ const fq=q=>q.lines.map(l=>`・${l.name} ×${l.qty} $${l.amount}${l.note?"（"+l
   (q.drinkDiscount?`，飲料集點折 -$${q.drinkDiscount}`:"")+
   `${q.member?"，會員優惠":""}，應付 $${q.total}`;
 
-function run(req){
+function run(req,message=""){
   const t=req.tool,a=req.args&&typeof req.args==="object"?req.args:{};
   if(!TOOLS.includes(t))return"不合法的工具請求，已拒絕";
   if(t==="clarify"){S.ask=a.pending||null;return a.question||"可以再說清楚一點嗎？"}
@@ -394,7 +394,7 @@ function run(req){
   if(t==="quote_order"){
     const q=quote(a.items,!!a.member);
     if(!q.ok)return"無法試算："+q.errors.join("；");
-    S.last=a.items;return"試算結果：\n"+fq(q)
+    S.last=a.items;S.lastMember=!!a.member;return"試算結果：\n"+fq(q)
   }
   if(t==="plan_party"){
     const p=plan(a.people,a.budget,!!a.member);
@@ -404,9 +404,12 @@ function run(req){
   if(t==="submit_order"){
     const it=a.items&&a.items.length?a.items:S.last;
     if(!it.length)return"沒有可下單的品項，請先試算";
-    const r=submit(it,a.customer,!!a.member);
+    const explicitMember=/(?:我是會員|(?:我)?用會員|使用會員)/.test(message);
+    const explicitNonMember=/(?:不是會員|不用會員|不使用會員)/.test(message);
+    const member=explicitMember?true:explicitNonMember?false:S.lastMember;
+    const r=submit(it,a.customer,member);
     if(!r.ok)return"訂單未送出："+r.errors.join("；");
-    S.last=[];return`已送出訂單 ${r.id}，應付 $${r.total}。\n狀態：待主管審核（尚未完成），審核通過後會產生明細與感謝卡。`
+    S.last=[];S.lastMember=false;return`已送出訂單 ${r.id}，應付 $${r.total}。\n狀態：待主管審核（尚未完成），審核通過後會產生明細與感謝卡。`
   }
   if(t==="check_order"){
     const r=check(a.order_id);
@@ -437,7 +440,7 @@ function say(text,who,tag){const d=el("div",text,"m "+who);if(tag){d.append(el("
 
 $("f").onsubmit=async e=>{
   e.preventDefault();const m=$("q").value.trim();if(!m)return;$("q").value="";say(m,"u");
-  const{req,mode}=await route(m),ans=run(req);
+  const{req,mode}=await route(m),ans=run(req,m);
   say(ans,"a","本次工具："+req.tool+"（"+mode+"）");
   S.hist.push({role:"user",content:m},{role:"assistant",content:ans})
 };
